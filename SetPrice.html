@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Food Cost - Version 1.2.3 (Stable)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; background-color: #f1f5f9; }
+        .card-custom { background: white; border-radius: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .smart-panel { background: #0f172a; color: white; border-radius: 2rem; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="p-4 lg:p-10">
+
+<div class="max-w-7xl mx-auto">
+    <header class="mb-8 border-b pb-4 flex justify-between items-center">
+        <h1 class="text-3xl font-bold text-blue-600">Smart Food Cost <span class="text-gray-400 text-lg font-normal">v1.2.3</span></h1>
+        <span class="text-xs bg-green-100 text-green-600 px-3 py-1 rounded-full font-bold">Base: ต้นฉบับ 1</span>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-4">
+            <section class="card-custom p-6">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2">📦 คลังวัตถุดิบ</h2>
+                <div class="space-y-4">
+                    <input type="hidden" id="inv-id">
+                    <input id="inv-name" type="text" placeholder="ชื่อวัตถุดิบ" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="inv-price" type="number" placeholder="ราคารวม (฿)" class="p-3 border rounded-xl">
+                        <input id="inv-size" type="number" placeholder="ปริมาณรวม" class="p-3 border rounded-xl">
+                    </div>
+                    <input id="inv-unit" type="text" placeholder="หน่วย (กรัม/มล/ฟอง)" class="w-full p-3 border rounded-xl">
+                    <button onclick="saveInventory()" id="btn-inv-main" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition-all">บันทึกเข้าคลัง</button>
+                    <button id="btn-inv-cancel" onclick="cancelInvEdit()" class="hidden w-full bg-gray-400 text-white py-2 rounded-xl mt-2">ยกเลิกแก้ไข</button>
+                </div>
+                <div id="inventory-list" class="mt-8 space-y-2 max-h-60 overflow-y-auto"></div>
+            </section>
+        </div>
+
+        <div class="lg:col-span-8 space-y-8">
+            <section class="card-custom p-6 border-t-4 border-green-500">
+                <div class="flex justify-between items-center mb-6">
+                    <input id="menu-name" type="text" placeholder="ชื่อเมนูอาหาร..." class="text-2xl font-bold border-b-2 border-green-500 outline-none pb-2 w-2/3 bg-transparent">
+                    <button onclick="clearMenuUI()" class="text-xs text-red-500 hover:underline">ล้างหน้าจอ</button>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-2xl flex flex-col md:flex-row gap-3 items-end mb-6 border">
+                    <div class="flex-1 w-full">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">เลือกส่วนผสม</label>
+                        <select id="select-ing" class="w-full p-3 border rounded-xl bg-white outline-none"></select>
+                    </div>
+                    <div class="w-full md:w-32">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">ปริมาณ</label>
+                        <input id="input-qty" type="number" class="w-full p-3 border rounded-xl outline-none">
+                    </div>
+                    <button onclick="addIngToMenu()" class="bg-green-600 text-white px-8 py-3 rounded-xl font-bold text-xl">+</button>
+                </div>
+
+                <table class="w-full mb-6">
+                    <thead class="text-gray-400 text-[10px] uppercase border-b text-left">
+                        <tr>
+                            <th class="py-2">ส่วนผสม</th>
+                            <th class="text-right py-2">ปริมาณ (แก้ไขได้)</th>
+                            <th class="text-right py-2">ต้นทุน (฿)</th>
+                            <th class="text-center py-2">ลบ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-tbody"></tbody>
+                </table>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-blue-50 rounded-2xl border border-blue-100 mb-6">
+                    <div class="col-span-full text-[10px] font-bold text-blue-600 uppercase mb-1">ตั้งราคาขายจริง (บังคับก่อนบันทึก)</div>
+                    <div><label class="text-[10px] block">หน้าร้าน</label><input id="price-0" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                    <div><label class="text-[10px] block text-green-600">Grab (32%)</label><input id="price-32" type="number" class="w-full p-2 border rounded-lg font-bold text-green-700"></div>
+                    <div><label class="text-[10px] block text-orange-600">LM (30%)</label><input id="price-30" type="number" class="w-full p-2 border rounded-lg font-bold text-orange-700"></div>
+                    <div><label class="text-[10px] block">อื่นๆ (20%)</label><input id="price-20" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                </div>
+
+                <div class="flex justify-between items-center p-4 bg-gray-900 text-white rounded-2xl">
+                    <div class="text-xl font-bold">ทุนรวมปัจจุบัน: <span class="text-red-400">฿<span id="total-cost-text">0.00</span></span></div>
+                    <button onclick="saveMenu()" class="bg-blue-600 px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-blue-500 transition-all">💾 บันทึกเมนูและราคาขาย</button>
+                </div>
+            </section>
+
+            <section class="smart-panel p-8 shadow-2xl">
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-2xl font-bold italic">💎 Smart Simulator & Tracker</h2>
+                    <div class="flex gap-2">
+                        <button id="btn-baht" onclick="setMode('baht')" class="px-4 py-2 rounded-xl bg-blue-600 text-xs font-bold">บาท</button>
+                        <button id="btn-percent" onclick="setMode('percent')" class="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold">กำไร %</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+                    <div class="space-y-4">
+                        <label id="label-target" class="text-blue-300 text-[10px] font-bold uppercase tracking-widest">เป้าหมายกำไร (บาท)</label>
+                        <input id="target-val" type="number" value="40" oninput="calculateSim()" class="w-full bg-white/5 border border-white/20 text-white text-5xl p-4 rounded-2xl outline-none">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button class="gp-btn bg-blue-600 p-2 rounded-lg text-[10px] font-bold border border-blue-400" onclick="setGP(0, this)">หน้าร้าน (0%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="setGP(32, this)">Grab (32%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="setGP(30, this)">LM (30%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="setGP(20, this)">อื่นๆ (20%)</button>
+                        </div>
+                    </div>
+                    <div class="bg-blue-500/10 p-6 rounded-3xl border border-blue-500/20 text-center flex flex-col justify-center">
+                        <div class="text-blue-300 text-[10px] uppercase font-bold mb-2">ราคาตั้งขายแนะนำ (อิงเป้าหมาย)</div>
+                        <div class="text-6xl font-black text-green-400">฿<span id="recommend-price">0.00</span></div>
+                    </div>
+                </div>
+
+                <div class="pt-6 border-t border-white/10">
+                    <h3 class="text-sm font-bold text-blue-300 mb-4 uppercase tracking-wider">📂 รายการเมนูและผลต่างกำไร (ปัจจุบัน vs เดิม)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="text-gray-500 border-b border-white/10">
+                                <tr>
+                                    <th class="py-3">ชื่อเมนู</th>
+                                    <th class="text-right">ทุนปัจจุบัน</th>
+                                    <th class="text-center">กำไรสุทธิ</th>
+                                    <th class="text-right">ผลต่างกำไร</th>
+                                    <th class="text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE ---
+    let db = JSON.parse(localStorage.getItem('DB_SMART_FOOD_STABLE')) || { inventory: [], recipes: [] };
+    let currentRecipeItems = [];
+    let currentGP = 0;
+    let profitMode = 'baht';
+
+    const $ = id => document.getElementById(id);
+
+    // --- ส่วนคลังวัตถุดิบ (อิงต้นฉบับ 1) ---
+    function saveInventory() {
+        const id = $('inv-id').value;
+        const name = $('inv-name').value.trim();
+        const price = parseFloat($('inv-price').value);
+        const size = parseFloat($('inv-size').value);
+        const unit = $('inv-unit').value.trim();
+
+        if (!name || isNaN(price) || isNaN(size)) return alert("กรุณากรอกข้อมูลวัตถุดิบให้ครบ");
+
+        const costPerUnit = price / size;
+        if (id) {
+            const idx = db.inventory.findIndex(i => i.id == id);
+            db.inventory[idx] = { ...db.inventory[idx], name, price, size, unit, costPerUnit };
+        } else {
+            db.inventory.push({ id: Date.now(), name, price, size, unit, costPerUnit });
+        }
+        syncDB();
+        cancelInvEdit();
+    }
+
+    function editInv(id) {
+        const it = db.inventory.find(i => i.id == id);
+        $('inv-id').value = it.id;
+        $('inv-name').value = it.name;
+        $('inv-price').value = it.price;
+        $('inv-size').value = it.size;
+        $('inv-unit').value = it.unit;
+        $('btn-inv-main').innerText = "อัปเดตราคาคลัง";
+        $('btn-inv-cancel').classList.remove('hidden');
+    }
+
+    function cancelInvEdit() {
+        $('inv-id').value = '';
+        ['inv-name','inv-price','inv-size','inv-unit'].forEach(f => $(f).value = '');
+        $('btn-inv-main').innerText = "บันทึกเข้าคลัง";
+        $('btn-inv-cancel').classList.add('hidden');
+    }
+
+    // --- ส่วนสร้างเมนู (Inline Edit และ บันทึก 4 ราคา) ---
+    function addIngToMenu() {
+        const ingId = $('select-ing').value;
+        const qty = parseFloat($('input-qty').value);
+        if (!ingId || isNaN(qty)) return;
+
+        currentRecipeItems.push({ id: parseInt(ingId), qty: qty });
+        $('input-qty').value = '';
+        renderRecipeTable();
+    }
+
+    function updateInlineQty(idx, newQty) {
+        currentRecipeItems[idx].qty = parseFloat(newQty) || 0;
+        renderRecipeTable();
+    }
+
+    function saveMenu() {
+        const name = $('menu-name').value.trim();
+        if (!name || currentRecipeItems.length === 0) return alert("ระบุชื่อเมนูและเลือกวัตถุดิบ");
+
+        // ดึงราคาขายแต่ละช่องทาง
+        const sellPrices = {
+            0: parseFloat($('price-0').value) || 0,
+            32: parseFloat($('price-32').value) || 0,
+            30: parseFloat($('price-30').value) || 0,
+            20: parseFloat($('price-20').value) || 0
+        };
+
+        if (sellPrices[0] === 0 && sellPrices[32] === 0 && sellPrices[30] === 0 && sellPrices[20] === 0) {
+            return alert("กรุณาระบุราคาขายอย่างน้อย 1 ช่องทาง");
+        }
+
+        // คำนวณกำไรพื้นฐาน (Base Profit) ณ วันที่บันทึก
+        let currentCost = 0;
+        currentRecipeItems.forEach(it => {
+            const ing = db.inventory.find(i => i.id == it.id);
+            if(ing) currentCost += (ing.costPerUnit * it.qty);
+        });
+
+        const menuData = {
+            id: Date.now(),
+            name,
+            items: [...currentRecipeItems],
+            sellPrices,
+            baseProfits: {
+                0: sellPrices[0] - currentCost,
+                32: (sellPrices[32] * 0.68) - currentCost,
+                30: (sellPrices[30] * 0.70) - currentCost,
+                20: (sellPrices[20] * 0.80) - currentCost
+            }
+        };
+
+        const existingIdx = db.recipes.findIndex(r => r.name === name);
+        if (existingIdx >= 0) db.recipes[existingIdx] = menuData;
+        else db.recipes.push(menuData);
+
+        syncDB();
+        alert("บันทึกเมนูสำเร็จ!");
+    }
+
+    function loadMenu(id) {
+        const r = db.recipes.find(r => r.id == id);
+        $('menu-name').value = r.name;
+        currentRecipeItems = [...r.items];
+        $('price-0').value = r.sellPrices[0];
+        $('price-32').value = r.sellPrices[32];
+        $('price-30').value = r.sellPrices[30];
+        $('price-20').value = r.sellPrices[20];
+        renderRecipeTable();
+    }
+
+    // --- ระบบ SYNC และคำนวณ ---
+    function syncDB() {
+        localStorage.setItem('DB_SMART_FOOD_STABLE', JSON.stringify(db));
+        renderInventoryUI();
+        renderRecipeTable();
+        renderHistoryTable();
+    }
+
+    function renderInventoryUI() {
+        const list = $('inventory-list');
+        const select = $('select-ing');
+        list.innerHTML = ''; select.innerHTML = '<option value="">-- เลือกวัตถุดิบ --</option>';
+        db.inventory.forEach(it => {
+            list.innerHTML += `<div onclick="editInv(${it.id})" class="p-3 bg-gray-50 border rounded-xl flex justify-between items-center cursor-pointer hover:border-blue-500">
+                <div class="text-sm font-bold">${it.name} <span class="text-[10px] text-blue-500 block">฿${it.costPerUnit.toFixed(4)} / ${it.unit}</span></div>
+                <button onclick="event.stopPropagation(); deleteInv(${it.id})" class="text-red-300 hover:text-red-500">✕</button>
+            </div>`;
+            select.innerHTML += `<option value="${it.id}">${it.name}</option>`;
+        });
+    }
+
+    function renderRecipeTable() {
+        const tbody = $('menu-tbody'); tbody.innerHTML = '';
+        let total = 0;
+        currentRecipeItems.forEach((it, idx) => {
+            const ing = db.inventory.find(i => i.id == it.id);
+            if (ing) {
+                const cost = ing.costPerUnit * it.qty;
+                total += cost;
+                tbody.innerHTML += `<tr class="border-b">
+                    <td class="py-3 font-bold text-gray-700">${ing.name}</td>
+                    <td class="text-right">
+                        <input type="number" value="${it.qty}" onchange="updateInlineQty(${idx}, this.value)" class="w-20 p-1 border rounded-lg text-right font-bold bg-yellow-50 focus:bg-white outline-none">
+                        <span class="text-[10px] text-gray-400">${ing.unit}</span>
+                    </td>
+                    <td class="text-right font-bold text-blue-600">฿${cost.toFixed(2)}</td>
+                    <td class="text-center"><button onclick="currentRecipeItems.splice(${idx},1); renderRecipeTable()" class="text-red-300">✕</button></td>
+                </tr>`;
+            }
+        });
+        $('total-cost-text').innerText = total.toFixed(2);
+        calculateSim();
+    }
+
+    function renderHistoryTable() {
+        const tbody = $('history-tbody'); tbody.innerHTML = '';
+        db.recipes.forEach(r => {
+            let currentCost = 0;
+            r.items.forEach(it => {
+                const ing = db.inventory.find(i => i.id == it.id);
+                if(ing) currentCost += (ing.costPerUnit * it.qty);
+            });
+
+            const sellPrice = r.sellPrices[currentGP] || 0;
+            const gpRate = currentGP / 100;
+            const currentNetProfit = (sellPrice * (1 - gpRate)) - currentCost;
+            const baseProfit = r.baseProfits[currentGP] || 0;
+            const diff = currentNetProfit - baseProfit;
+
+            let diffDisplay = '';
+            if (Math.abs(diff) >= 0.01) {
+                const color = diff > 0 ? 'text-green-400' : 'text-red-400';
+                diffDisplay = `<span class="${color} font-bold">${diff > 0 ? '+' : ''}${diff.toFixed(2)}</span>`;
+            }
+
+            tbody.innerHTML += `<tr class="border-b border-white/5 hover:bg-white/5 transition-colors text-white/80">
+                <td class="py-4 font-bold text-gray-200">${r.name}</td>
+                <td class="text-right text-gray-400">฿${currentCost.toFixed(2)}</td>
+                <td class="text-center">
+                    <span class="text-blue-400 font-bold">฿${currentNetProfit.toFixed(2)}</span>
+                    <div class="text-[9px] text-gray-600 italic">ขายจริง ฿${sellPrice}</div>
+                </td>
+                <td class="text-right">${diffDisplay}</td>
+                <td class="text-center space-x-2">
+                    <button onclick="loadMenu(${r.id})" class="text-green-400 underline">ดู/แก้</button>
+                    <button onclick="deleteMenu(${r.id})" class="text-red-400">✕</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    function calculateSim() {
+        const cost = parseFloat($('total-cost-text').innerText) || 0;
+        const target = parseFloat($('target-val').value) || 0;
+        const gp = currentGP / 100;
+        let sell = 0;
+        if (cost > 0) {
+            if (profitMode === 'baht') sell = (cost + target) / (1 - gp);
+            else {
+                const margin = 1 - ((target / 100) + gp);
+                sell = margin > 0 ? cost / margin : 0;
+            }
+        }
+        $('recommend-price').innerText = sell.toFixed(2);
+        renderHistoryTable();
+    }
+
+    // --- Helpers ---
+    function deleteInv(id) { if(confirm('ลบวัตถุดิบ?')) { db.inventory = db.inventory.filter(i => i.id != id); syncDB(); } }
+    function deleteMenu(id) { if(confirm('ลบเมนู?')) { db.recipes = db.recipes.filter(r => r.id != id); syncDB(); } }
+    function setGP(val, btn) {
+        currentGP = val;
+        document.querySelectorAll('.gp-btn').forEach(b => { b.className = "gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold"; });
+        btn.className = "gp-btn bg-blue-600 p-2 rounded-lg text-[10px] font-bold border border-blue-400 shadow-lg";
+        calculateSim();
+    }
+    function setMode(m) {
+        profitMode = m;
+        $('label-target').innerText = m === 'baht' ? 'เป้าหมายกำไร (บาท)' : 'เป้าหมายกำไร (%)';
+        $('btn-baht').classList.toggle('bg-blue-600', m === 'baht');
+        $('btn-baht').classList.toggle('bg-white/10', m !== 'baht');
+        $('btn-percent').classList.toggle('bg-blue-600', m === 'percent');
+        $('btn-percent').classList.toggle('bg-white/10', m !== 'percent');
+        calculateSim();
+    }
+    function clearMenuUI() {
+        $('menu-name').value = ''; currentRecipeItems = [];
+        ['price-0','price-32','price-30','price-20'].forEach(f => $(f).value = '');
+        renderRecipeTable();
+    }
+
+    syncDB();
+</script>
+</body>
+</html>
